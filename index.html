@@ -60,7 +60,7 @@ dialog::backdrop{background:#0006}
 </div>
 </section>
 <section>
-<button class="kakao" onclick="show(6)">카카오로 시작하기</button>
+<button class="kakao" onclick="kakaoLogin()">카카오로 시작하기</button>
 <p style="text-align:center;font-size:12px">회원가입 없이도 둘러볼 수 있어요.</p>
 </section>
 <footer>LOVE ON · 사랑을 켜다<br>오남소망교회</footer>
@@ -95,6 +95,16 @@ function show(i){
 document.getElementById("heading").textContent=titles[i];
 document.getElementById("content").textContent=contents[i];
 document.getElementById("popup").showModal();
+}
+</script>
+ <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js"></script>
+<script>
+Kakao.init("0f5fbe28141a5ff1543d9cf24122b620");
+
+function kakaoLogin() {
+  Kakao.Auth.authorize({
+    redirectUri: "https://xar8616eh-coder.github.io/love-on/"
+  });
 }
 </script>
 </body>
