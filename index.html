@@ -207,7 +207,7 @@ async function registerProfile() {
           id: user.id,
           name: name,
           phone: phone,
-          privacy_agreed: false
+    privacy_agreed: dialog.querySelector('input[type="checkbox"]').checked
         });
 
       if (error) {
@@ -222,7 +222,6 @@ async function registerProfile() {
 }
 
 checkLogin();
-registerProfile();
 </script>
 </body>
 </html>
