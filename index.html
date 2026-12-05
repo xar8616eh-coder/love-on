@@ -97,15 +97,36 @@ document.getElementById("content").textContent=contents[i];
 document.getElementById("popup").showModal();
 }
 </script>
- <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-Kakao.init("0f5fbe28141a5ff1543d9cf24122b620");
+const sb = supabase.createClient(
+  "https://ujlouwvmbfvptazbgwlq.supabase.co",
+  "sb_publishable_iCAEXPlCRgGFwfiZpfFzrQ_oum-Yxpg"
+);
 
-function kakaoLogin() {
-  Kakao.Auth.authorize({
-    redirectUri: "https://xar8616eh-coder.github.io/love-on/"
+async function kakaoLogin() {
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: "kakao",
+    options: {
+      redirectTo: "https://xar8616eh-coder.github.io/love-on/"
+    }
   });
+  if (error) alert(error.message);
 }
+
+async function checkLogin() {
+  const { data } = await sb.auth.getSession();
+  if (data.session) {
+    const btn = document.querySelector(".kakao");
+    btn.textContent = "로그아웃";
+    btn.onclick = async () => {
+      await sb.auth.signOut();
+      location.reload();
+    };
+  }
+}
+
+checkLogin();
 </script>
 </body>
 </html>
