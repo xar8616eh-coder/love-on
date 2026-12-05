@@ -184,6 +184,132 @@ el("status").textContent = "로그아웃되었습니다.";
 });
 
 loadAdmin();
+const noticeCard = [...document.querySelectorAll(".card")]
+.find(c => c.textContent.includes("공지사항 관리"));
+
+noticeCard.innerHTML = `
+<h2>📢 공지사항 관리</h2>
+<input id="noticeTitle" placeholder="공지사항 제목" maxlength="150">
+<textarea id="noticeContent" placeholder="공지사항 내용을 입력하세요" style="width:100%;height:130px;margin-top:12px;padding:15px;border:1px solid #e1d5e8;border-radius:12px;font-size:16px;"></textarea>
+<p><label>
+<input type="checkbox" id="noticePublic" style="width:auto">
+홈 화면에 공개하기
+</label></p>
+<button id="noticeSave" style="background:#b86d91;color:white;width:100%">공지사항 등록</button>
+<p id="noticeStatus"></p>
+<h3>등록된 공지사항</h3>
+<div id="noticeList"></div>
+`;
+
+let editingNotice = null;
+
+async function isNoticeAdmin(){
+  const {data:{user}} = await sb.auth.getUser();
+  return user?.app_metadata?.role === "admin";
+}
+
+function resetNotice(){
+  editingNotice = null;
+  el("noticeTitle").value = "";
+  el("noticeContent").value = "";
+  el("noticePublic").checked = false;
+  el("noticeSave").textContent = "공지사항 등록";
+}
+
+async function loadNotices(){
+  el("noticeList").replaceChildren();
+  if(!await isNoticeAdmin()) return;
+
+  const {data,error} = await sb
+    .from("notices")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    el("noticeStatus").textContent = error.message;
+    return;
+  }
+
+  data.forEach(n => {
+    const item = document.createElement("article");
+    const title = document.createElement("strong");
+    title.textContent = n.title;
+
+    const content = document.createElement("p");
+    content.textContent = n.content;
+    content.style.whiteSpace = "pre-wrap";
+
+    const status = document.createElement("p");
+    status.textContent = n.published ? "공개 중" : "비공개";
+
+    const edit = document.createElement("button");
+    edit.textContent = "수정";
+    edit.onclick = () => {
+      editingNotice = n.id;
+      el("noticeTitle").value = n.title;
+      el("noticeContent").value = n.content;
+      el("noticePublic").checked = n.published;
+      el("noticeSave").textContent = "수정 저장";
+      noticeCard.scrollIntoView({behavior:"smooth"});
+    };
+
+    const del = document.createElement("button");
+    del.textContent = "삭제";
+    del.style.marginLeft = "10px";
+    del.onclick = async () => {
+      if(!await isNoticeAdmin()) return;
+      if(!confirm("공지사항을 삭제할까요?")) return;
+      const {error} = await sb.from("notices")
+      .delete().eq("id",n.id);
+      if(error) return alert(error.message);
+      resetNotice();
+      loadNotices();
+    };
+
+    item.append(title,content,status,edit,del);
+    el("noticeList").appendChild(item);
+  });
+}
+
+el("noticeSave").onclick = async () => {
+  if(!await isNoticeAdmin()) return;
+
+  const title = el("noticeTitle").value.trim();
+  const content = el("noticeContent").value.trim();
+
+  if(!title || !content){
+    alert("제목과 내용을 입력해 주세요.");
+    return;
+  }
+
+  const values = {
+    title:title,
+    content:content,
+    published:el("noticePublic").checked
+  };
+
+  const result = editingNotice
+    ? await sb.from("notices").update(values).eq("id",editingNotice)
+    : await sb.from("notices").insert(values);
+
+  if(result.error){
+    alert(result.error.message);
+    return;
+  }
+
+  resetNotice();
+  el("noticeStatus").textContent = "저장되었습니다.";
+  loadNotices();
+};
+
+sb.auth.onAuthStateChange(event => {
+  if(event === "SIGNED_OUT"){
+    resetNotice();
+    el("noticeList").replaceChildren();
+  }
+});
+
+loadNotices();
 </script>
 </body>
 </html>
