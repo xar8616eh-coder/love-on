@@ -222,6 +222,59 @@ async function registerProfile() {
 }
 
 checkLogin();
+ async function showAdminButton() {
+  const { data: { user } } = await sb.auth.getUser();
+
+  if (user?.app_metadata?.role !== "admin") return;
+
+  const button = document.createElement("button");
+  button.textContent = "⚙ 관리자 페이지";
+  button.style.cssText = "position:fixed;bottom:20px;right:20px;background:#b86d91;color:white;padding:14px 20px;border:0;border-radius:15px;z-index:9999;";
+
+  button.onclick = async () => {
+    const { data, error } = await sb
+      .from("profiles")
+      .select("name,phone,created_at")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    const dialog = document.createElement("dialog");
+    dialog.style.cssText = "width:85%;max-width:500px;border:0;border-radius:20px;padding:20px;max-height:80vh;overflow:auto;";
+
+    const title = document.createElement("h2");
+    title.textContent = "LOVE ON 관리자";
+    dialog.appendChild(title);
+
+    const count = document.createElement("p");
+    count.textContent = "전체 회원: " + data.length + "명";
+    dialog.appendChild(count);
+
+    data.forEach(member => {
+      const item = document.createElement("p");
+      item.textContent = member.name + " / " + member.phone + " / " + new Date(member.created_at).toLocaleDateString("ko-KR");
+      dialog.appendChild(item);
+    });
+
+    const close = document.createElement("button");
+    close.textContent = "닫기";
+    close.onclick = () => {
+      dialog.close();
+      dialog.remove();
+    };
+
+    dialog.appendChild(close);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  };
+
+  document.body.appendChild(button);
+}
+
+showAdminButton();
 </script>
 </body>
 </html>
