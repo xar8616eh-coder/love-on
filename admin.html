@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOVE ON 관리자</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7fc;color:#352d40;font-family:system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:24px;font-weight:800}
+.logo span{color:#b47bc7}
+a{color:#96527e;text-decoration:none}
+h1{font-size:25px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:white;border-radius:22px;padding:20px;margin-top:16px}
+.stat{background:#f1e4f5;border-radius:20px;padding:20px}
+.stat strong{display:block;font-size:30px;margin-top:10px;color:#96527e}
+input{width:100%;padding:15px;border:1px solid #e1d5e8;border-radius:12px;font-size:16px}
+article{padding:18px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+small{color:#88798f}
+button{padding:14px;border:0;border-radius:12px;background:#eee3f5;color:#493750;font-size:15px}
+footer{text-align:center;color:#998ba0;font-size:12px;padding:30px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="logo">LOVE <span>ON</span></div>
+<a href="./">홈으로</a>
+</header>
+<p>ADMIN · 오남소망교회</p>
+<h1>관리자 대시보드</h1>
+<p id="status">관리자 권한 확인 중...</p>
+
+<div id="dashboard" hidden>
+<div class="grid">
+<div class="stat">
+전체 회원
+<strong id="total">0명</strong>
+</div>
+<div class="stat">
+오늘 가입
+<strong id="today">0명</strong>
+</div>
+</div>
+
+<div class="card">
+<h2>👥 회원 관리</h2>
+<input id="search" type="search"
+placeholder="이름 또는 전화번호 검색">
+<p id="matches"></p>
+<div id="members"></div>
+<button id="refresh">새로고침</button>
+</div>
+
+<div class="card">
+<h3>📢 공지사항 관리</h3>
+<small>준비 중</small>
+</div>
+<div class="card">
+<h3>📖 말씀 콘텐츠 관리</h3>
+<small>준비 중</small>
+</div>
+<div class="card">
+<h3>🙏 기도 요청 관리</h3>
+<small>준비 중</small>
+</div>
+<div class="card">
+<h3>📅 교회 행사 관리</h3>
+<small>준비 중</small>
+</div>
+</div>
+<footer>LOVE ON · 사랑을 켜다</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient(
+"https://ujlouwvmbfvptazbgwlq.supabase.co",
+"sb_publishable_iCAEXPlCRgGFwfiZpfFzrQ_oum-Yxpg"
+);
+
+const el = id => document.getElementById(id);
+let members = [];
+
+function dateKR(value){
+return new Date(value).toLocaleDateString(
+"ko-KR",{timeZone:"Asia/Seoul"}
+);
+}
+
+function clearMembers(){
+members = [];
+el("members").replaceChildren();
+el("search").value = "";
+el("matches").textContent = "";
+el("total").textContent = "0명";
+el("today").textContent = "0명";
+el("dashboard").hidden = true;
+}
+
+function renderMembers(){
+const q = el("search").value.trim().toLowerCase();
+const digits = q.replace(/\D/g,"");
+const filtered = members.filter(m =>
+String(m.name || "").toLowerCase().includes(q) ||
+(digits && String(m.phone || "").replace(/\D/g,"").includes(digits))
+);
+
+el("members").replaceChildren();
+el("matches").textContent = filtered.length + "명";
+
+filtered.forEach(m => {
+const item = document.createElement("article");
+const name = document.createElement("strong");
+name.textContent = m.name || "이름 없음";
+const phone = document.createElement("p");
+phone.textContent = m.phone || "번호 없음";
+const date = document.createElement("small");
+date.textContent = "가입일: " + dateKR(m.created_at);
+item.append(name,phone,date);
+el("members").appendChild(item);
+});
+}
+
+async function loadAdmin(){
+clearMembers();
+el("status").textContent = "권한 확인 중...";
+
+try{
+const {data:{user},error:authError} =
+await sb.auth.getUser();
+
+if(authError || !user ||
+user.app_metadata?.role !== "admin"){
+el("status").textContent =
+"관리자 계정으로 로그인해 주세요.";
+return;
+}
+
+let all = [];
+for(let offset=0;;offset+=500){
+const {data,error} = await sb
+.from("profiles")
+.select("id,name,phone,created_at")
+.order("created_at",{ascending:false})
+.order("id")
+.range(offset,offset+499);
+
+if(error) throw error;
+all.push(...data);
+if(data.length<500) break;
+}
+
+members = all;
+el("total").textContent = members.length + "명";
+el("today").textContent = members.filter(
+m => dateKR(m.created_at) === dateKR(new Date())
+).length + "명";
+
+renderMembers();
+el("status").textContent = "관리자 전용 · 회원 현황";
+el("dashboard").hidden = false;
+
+}catch(error){
+clearMembers();
+el("status").textContent =
+"정보를 불러오지 못했습니다. 다시 로그인해 주세요.";
+}
+}
+
+el("search").addEventListener("input",renderMembers);
+el("refresh").onclick = loadAdmin;
+
+sb.auth.onAuthStateChange(event=>{
+if(event === "SIGNED_OUT"){
+clearMembers();
+el("status").textContent = "로그아웃되었습니다.";
+}
+});
+
+loadAdmin();
+</script>
+</body>
+</html>
