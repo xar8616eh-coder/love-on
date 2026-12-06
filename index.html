@@ -278,6 +278,56 @@ checkLogin();
 }
 
 showAdminButton();
+async function showPublicNotices() {
+  const { data, error } = await sb
+    .from("notices")
+    .select("title,content,created_at")
+    .eq("published", true)
+    .order("created_at", { ascending: false });
+
+  if (error || !data || !data.length) return;
+
+  const section = document.createElement("section");
+
+  section.style.cssText =
+    "background:white;border-radius:24px;padding:24px;margin:20px 0;color:#352d40;";
+
+  const heading = document.createElement("h2");
+  heading.textContent = "📢 LOVE ON 소식";
+  heading.style.color = "#96527e";
+  section.appendChild(heading);
+
+  data.forEach(n => {
+    const item = document.createElement("div");
+    item.style.cssText =
+      "padding:16px 0;border-top:1px solid #eee;overflow-wrap:anywhere;";
+
+    const title = document.createElement("strong");
+    title.textContent = n.title;
+
+    const content = document.createElement("p");
+    content.textContent = n.content;
+    content.style.cssText =
+      "line-height:1.7;white-space:pre-wrap;";
+
+    item.append(title, content);
+    section.appendChild(item);
+  });
+
+  const mood = [...document.querySelectorAll("h2,h3")]
+    .find(h => h.textContent.includes("오늘 마음은"));
+
+  const target = mood?.closest(".card,section");
+
+  if (target) {
+    target.before(section);
+  } else {
+    (document.querySelector("main") || document.body)
+      .appendChild(section);
+  }
+}
+
+showPublicNotices();
 </script>
 </body>
 </html>
