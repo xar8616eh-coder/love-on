@@ -1,1 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>말씀 ON</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#f8f5fa;
+  color:#352d40;
+  font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+main{
+  max-width:600px;
+  margin:auto;
+  padding:24px;
+}
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+h1{font-size:28px}
+a{color:#96527e;text-decoration:none}
+.on{color:#b47bc7}
+.card{
+  background:white;
+  border-radius:24px;
+  padding:24px;
+  margin:18px 0;
+}
+.verse{
+  background:linear-gradient(145deg,#b98fc7,#8564a4);
+  color:white;
+  text-align:center;
+  border-radius:26px;
+  padding:36px 24px;
+  line-height:1.9;
+}
+.tabs{display:flex;gap:8px}
+button{
+  border:0;
+  border-radius:14px;
+  padding:15px;
+  background:#eee5f4;
+  color:#352d40;
+  font-size:15px;
+  cursor:pointer;
+}
+.tabs button{flex:1}
+.active{
+  background:#a66c9d;
+  color:white;
+}
+textarea{
+  width:100%;
+  min-height:160px;
+  padding:16px;
+  border:1px solid #ded3e5;
+  border-radius:16px;
+  font-size:16px;
+  resize:vertical;
+}
+.primary{
+  width:100%;
+  background:#b36c96;
+  color:white;
+  margin-top:12px;
+}
+input[type=date]{
+  width:100%;
+  padding:14px;
+  border:1px solid #ded3e5;
+  border-radius:12px;
+  font-size:16px;
+}
+footer{
+  text-align:center;
+  color:#a095aa;
+  padding:24px;
+  font-size:13px;
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+<h1>말씀 <span class="on">ON</span></h1>
+<a href="./index.html">홈으로</a>
+</header>
+
+<p>하루 세 번, 하나님과 함께</p>
+
+<input type="date" id="date">
+
+<div class="verse">
+<p>오늘의 말씀</p>
+<h2 id="verse">말씀을 불러오는 중...</h2>
+<p id="reference"></p>
+<small>쉽게 풀어 쓴 말씀</small>
+</div>
+
+<div class="card">
+<div class="tabs">
+<button id="morning" onclick="changePeriod('morning')">☀️ 아침</button>
+<button id="noon" onclick="changePeriod('noon')">🌤️ 점심</button>
+<button id="night" onclick="changePeriod('night')">🌙 저녁</button>
+</div>
+
+<h3 id="question">오늘의 묵상</h3>
+
+<textarea id="note" placeholder="하나님께 전하고 싶은 마음을 기록해 보세요."></textarea>
+
+<button class="primary" onclick="saveNote()">나의 묵상 저장하기</button>
+
+<p id="status"></p>
+</div>
+
+<div class="card">
+<h3>🙏 오늘의 기도</h3>
+<p id="prayer"></p>
+</div>
+
+<button class="primary" onclick="shareWord()">말씀 공유하기</button>
+
+<footer>
+LOVE ON · 사랑을 켜다<br>
+오남소망교회
+</footer>
+</main>
+
+<script>
+const sb = supabase.createClient(
+  "https://ujlouwvmbfvptazbgwlq.supabase.co",
+  "sb_publishable_iCAEXPlCRgGFwfiZpfFzrQ_oum-Yxpg"
+);
+
+const el = id => document.getElementById(id);
+
+const today = new Date().toLocaleDateString(
+  "sv-SE",{timeZone:"Asia/Seoul"}
+);
+
+el("date").value = today;
+el("date").max = today;
+
+let period = "morning";
+let currentWord = null;
+let noteRequest = 0;
+let wordRequest = 0;
+
+async function loadWord(){
+  const request = ++wordRequest;
+  ++noteRequest;
+  currentWord = null;
+  el("note").value = "";
+  el("status").textContent = "";
+  el("verse").textContent = "말씀을 불러오는 중...";
+  el("reference").textContent = "";
+  el("prayer").textContent = "";
+  el("question").textContent = "오늘의 묵상";
+
+  const date = new Date(el("date").value+"T00:00:00Z");
+  const start = Date.UTC(date.getUTCFullYear(),0,1);
+  const day = Math.floor((date.getTime()-start)/86400000);
+
+  const {data,error} = await sb
+    .from("daily_bible")
+    .select("*")
+    .order("day_number");
+
+  if(request !== wordRequest) return;
+
+  if(error || !data?.length){
+    el("verse").textContent = "말씀을 불러오지 못했습니다.";
+    return;
+  }
+
+  currentWord = data[day % data.length];
+
+  el("verse").textContent = currentWord.bible_verse;
+  el("reference").textContent = currentWord.bible_reference;
+  el("prayer").textContent = currentWord.prayer;
+
+  changePeriod(period);
+}
+
+async function changePeriod(value){
+  period = value;
+
+  const request = ++noteRequest;
+
+  ["morning","noon","night"].forEach(p=>{
+    el(p).classList.toggle("active",p===period);
+  });
+
+  el("note").value = "";
+  el("status").textContent = "";
+
+  if(!currentWord) return;
+
+  el("question").textContent =
+    currentWord[period+"_question"];
+
+  const {data:{user}} = await sb.auth.getUser();
+
+  if(request !== noteRequest) return;
+
+  if(!user){
+    el("status").textContent =
+      "로그인하면 묵상을 저장할 수 있어요.";
+    return;
+  }
+
+  const {data,error} = await sb
+    .from("meditation_notes")
+    .select("content")
+    .eq("user_id",user.id)
+    .eq("meditation_date",el("date").value)
+    .eq("period",period)
+    .maybeSingle();
+
+  if(request !== noteRequest) return;
+
+  if(error){
+    el("status").textContent = error.message;
+    return;
+  }
+
+  el("note").value = data?.content || "";
+}
+
+async function saveNote(){
+  if(!currentWord) return;
+
+  const date = el("date").value;
+  const selectedPeriod = period;
+  const reference = currentWord.bible_reference;
+  const content = el("note").value.trim();
+
+  if(!content){
+    alert("묵상 내용을 입력해 주세요.");
+    return;
+  }
+
+  const {data:{user}} = await sb.auth.getUser();
+
+  if(!user){
+    alert("홈 화면에서 카카오 로그인을 해 주세요.");
+    return;
+  }
+
+  const {error} = await sb
+    .from("meditation_notes")
+    .upsert({
+      user_id:user.id,
+      meditation_date:date,
+      period:selectedPeriod,
+      bible_reference:reference,
+      content:content
+    },{
+      onConflict:"user_id,meditation_date,period"
+    });
+
+  if(date===el("date").value && selectedPeriod===period){
+    el("status").textContent = error
+      ? error.message
+      : "묵상이 저장되었습니다. 🤍";
+  }
+}
+
+async function shareWord(){
+  if(!currentWord) return;
+
+  const text = currentWord.bible_verse
+    + "\n("+currentWord.bible_reference+")"
+    + "\n쉽게 풀어 쓴 말씀\nLOVE ON · 사랑을 켜다";
+
+  try{
+    if(navigator.share){
+      await navigator.share({
+        title:"LOVE ON 오늘의 말씀",
+        text:text,
+        url:location.href
+      });
+    }else{
+      await navigator.clipboard.writeText(text);
+      alert("말씀이 복사되었습니다.");
+    }
+  }catch(error){
+    if(error.name!=="AbortError"){
+      alert("공유하지 못했습니다.");
+    }
+  }
+}
+
+el("date").onchange = loadWord;
+
+sb.auth.onAuthStateChange(event=>{
+  if(event==="SIGNED_OUT"){
+    ++noteRequest;
+    el("note").value="";
+    el("status").textContent="로그아웃되었습니다.";
+  }
+});
+
+loadWord();
+</script>
+</body>
+</html>
