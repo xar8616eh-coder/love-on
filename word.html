@@ -181,7 +181,7 @@ async function loadWord(){
     return;
   }
 
-  currentWord = data[day % data.length];
+  currentWord = data.find(item => item.day_number === Math.floor((Date.UTC(2000,date.getUTCMonth(),date.getUTCDate())-Date.UTC(2000,0,1))/86400000)+1);
 
   el("verse").textContent = currentWord.bible_verse;
   el("reference").textContent = currentWord.bible_reference;
