@@ -311,6 +311,140 @@ sb.auth.onAuthStateChange(event => {
 
 loadNotices();
 </script>
-  loadNotices();
+  const wordHeading = [...document.querySelectorAll("h3")]
+.find(h => h.textContent.includes("말씀 콘텐츠 관리"));
+
+if(wordHeading){
+  const panel = document.createElement("div");
+
+  panel.innerHTML = `
+  <div style="display:grid;gap:10px;margin-top:15px;">
+    <label>말씀 날짜</label>
+    <input type="date" id="wordDate">
+    <button id="wordLoad">말씀 불러오기</button>
+
+    <label>성경 구절</label>
+    <input id="wordRef">
+
+    <label>오늘의 말씀</label>
+    <textarea id="wordVerse" rows="4"></textarea>
+
+    <label>🌅 아침 묵상</label>
+    <textarea id="wordMorning" rows="3"></textarea>
+
+    <label>☀️ 점심 묵상</label>
+    <textarea id="wordNoon" rows="3"></textarea>
+
+    <label>🌙 저녁 묵상</label>
+    <textarea id="wordNight" rows="3"></textarea>
+
+    <label>🙏 오늘의 기도</label>
+    <textarea id="wordPrayer" rows="4"></textarea>
+
+    <button id="wordSave" disabled>말씀 저장하기</button>
+    <p id="wordStatus"></p>
+  </div>`;
+
+  const next = wordHeading.nextElementSibling;
+  if(next?.tagName === "SMALL") next.remove();
+
+  wordHeading.after(panel);
+
+  let loadedDay = null;
+
+  const w = id => document.getElementById(id);
+
+  w("wordDate").value = new Intl.DateTimeFormat(
+    "sv-SE",{timeZone:"Asia/Seoul"}
+  ).format(new Date());
+
+  function getWordDay(){
+    const d = new Date(
+      w("wordDate").value+"T00:00:00Z"
+    );
+    return Math.floor(
+      (Date.UTC(2000,d.getUTCMonth(),d.getUTCDate())
+      - Date.UTC(2000,0,1))/86400000
+    )+1;
+  }
+
+  w("wordDate").onchange = () => {
+    loadedDay = null;
+    w("wordSave").disabled = true;
+    w("wordStatus").textContent =
+      "말씀 불러오기를 눌러 주세요.";
+  };
+
+  w("wordLoad").onclick = async () => {
+    if(!await isNoticeAdmin()) return;
+
+    loadedDay = null;
+    w("wordSave").disabled = true;
+
+    const day = getWordDay();
+
+    if(!Number.isFinite(day)) return;
+
+    const {data,error} = await sb
+      .from("daily_bible")
+      .select("*")
+      .eq("day_number",day)
+      .single();
+
+    if(error || !data){
+      w("wordStatus").textContent =
+        "말씀을 불러오지 못했습니다.";
+      return;
+    }
+
+    if(day !== getWordDay()) return;
+
+    w("wordRef").value = data.bible_reference;
+    w("wordVerse").value = data.bible_verse;
+    w("wordMorning").value = data.morning_question;
+    w("wordNoon").value = data.noon_question;
+    w("wordNight").value = data.night_question;
+    w("wordPrayer").value = data.prayer;
+
+    loadedDay = day;
+    w("wordSave").disabled = false;
+    w("wordStatus").textContent =
+      "말씀을 불러왔습니다.";
+  };
+
+  w("wordSave").onclick = async () => {
+    if(!await isNoticeAdmin()) return;
+    if(loadedDay !== getWordDay()) return;
+
+    const values = {
+      bible_reference:w("wordRef").value.trim(),
+      bible_verse:w("wordVerse").value.trim(),
+      morning_question:w("wordMorning").value.trim(),
+      noon_question:w("wordNoon").value.trim(),
+      night_question:w("wordNight").value.trim(),
+      prayer:w("wordPrayer").value.trim()
+    };
+
+    if(Object.values(values).some(v => !v)){
+      w("wordStatus").textContent =
+        "모든 내용을 입력해 주세요.";
+      return;
+    }
+
+    if(!confirm("말씀을 수정하시겠습니까?")) return;
+
+    const {data,error} = await sb
+      .from("daily_bible")
+      .update(values)
+      .eq("day_number",loadedDay)
+      .select("day_number")
+      .single();
+
+    w("wordStatus").textContent =
+      error || !data
+      ? "저장 실패: 관리자 권한을 확인해 주세요."
+      : "말씀 수정이 완료되었습니다.";
+  };
+}
 </body>
 </html>
